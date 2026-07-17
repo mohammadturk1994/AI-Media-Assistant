@@ -1,0 +1,22 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+.venv/
+venv/
+env/
+
+.vscode/
+
+Output/
+Models/
+
+*.log
+
+.DS_Store
+Thumbs.db
+
+# Large media (keep local)
+Tests/
+Media/*.mp4

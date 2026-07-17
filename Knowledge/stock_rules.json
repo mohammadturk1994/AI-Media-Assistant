@@ -1,0 +1,73 @@
+{
+  "locations": {
+    "alanya": {
+      "city": "Alanya",
+      "province": "Antalya",
+      "country": "Turkey",
+      "region": "Mediterranean",
+      "keywords": [
+        "Alanya",
+        "Antalya",
+        "Turkey",
+        "Mediterranean",
+        "Turkish Riviera",
+        "Mediterranean Sea",
+        "Turkish coast",
+        "Turkish destination",
+        "Mediterranean coast",
+        "Turkey travel"
+      ]
+    }
+  },
+
+  "subject_cleanup": {
+    "i love alanya tourist sign": "I Love Alanya tourist sign",
+    "i love alanya": "I Love Alanya tourist sign",
+    "lettering": "I Love Alanya tourist sign",
+    "sign": "tourist sign",
+    "heart": "heart symbol",
+    "mountain": "mountains",
+    "mountains": "mountains",
+    "trees": "trees",
+    "vegetation": "vegetation",
+    "rock formation": "rock formations",
+    "rocks": "rock formations",
+    "sky": "sky"
+  },
+
+  "travel_keywords": [
+    "travel",
+    "tourism",
+    "tourist attraction",
+    "destination",
+    "vacation",
+    "holiday",
+    "landmark",
+    "scenic",
+    "outdoors",
+    "nature",
+    "landscape",
+    "panoramic",
+    "viewpoint",
+    "lookout",
+    "cityscape",
+    "coast",
+    "coastal",
+    "mountain view",
+    "city view",
+    "famous place",
+    "exploration",
+    "adventure",
+    "summer",
+    "daytime",
+    "natural light",
+    "beautiful",
+    "blue sky",
+    "Mediterranean lifestyle",
+    "Europe",
+    "Asia Minor"
+  ],
+
+  "default_keyword_limit": 49
+}
+
