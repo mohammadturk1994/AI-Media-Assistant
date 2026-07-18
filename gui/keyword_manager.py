@@ -3,14 +3,13 @@ from __future__ import annotations
 from typing import List
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QAction, QKeySequence, QShortcut
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QMenu,
     QMessageBox,
     QPushButton,
     QScrollArea,
@@ -22,7 +21,6 @@ from PySide6.QtWidgets import (
 
 
 class KeywordItem(QFrame):
-
     remove_requested = Signal(object)
     text_changed = Signal()
 
@@ -30,12 +28,10 @@ class KeywordItem(QFrame):
         super().__init__()
 
         self.setFrameShape(QFrame.StyledPanel)
-
         self.setSizePolicy(
             QSizePolicy.Expanding,
             QSizePolicy.Fixed,
         )
-
         self.setMinimumHeight(38)
 
         layout = QHBoxLayout(self)
@@ -43,8 +39,8 @@ class KeywordItem(QFrame):
         layout.setSpacing(6)
 
         self.handle = QLabel("☰")
-        self.handle.setFixedWidth(18)
         self.handle.setAlignment(Qt.AlignCenter)
+        self.handle.setFixedWidth(18)
 
         self.editor = QLineEdit(keyword)
         self.editor.editingFinished.connect(
@@ -53,7 +49,6 @@ class KeywordItem(QFrame):
 
         self.remove_button = QToolButton()
         self.remove_button.setText("✕")
-
         self.remove_button.clicked.connect(
             lambda: self.remove_requested.emit(self)
         )
@@ -70,106 +65,66 @@ class KeywordItem(QFrame):
 
 
 class KeywordManager(QWidget):
-
     keywords_changed = Signal(list)
 
     MAX_KEYWORDS = 49
 
     def __init__(self):
-
         super().__init__()
 
+        self._items: List[KeywordItem] = []
         self._ignore_signal = False
 
-        self._items: List[KeywordItem] = []
-
         self._build_ui()
-
         self._create_shortcuts()
-
         self._connect()
 
     def _build_ui(self):
-
         root = QVBoxLayout(self)
-
         root.setContentsMargins(8, 8, 8, 8)
-
         root.setSpacing(8)
 
         top = QHBoxLayout()
-
-        self.counter = QLabel("0 / 49")
-
         top.addStretch()
 
+        self.counter = QLabel("0 / 49")
         top.addWidget(self.counter)
 
         root.addLayout(top)
 
         self.search = QLineEdit()
-
-        self.search.setPlaceholderText(
-            "Search..."
-        )
-
+        self.search.setPlaceholderText("Search...")
         root.addWidget(self.search)
 
         self.scroll = QScrollArea()
-
         self.scroll.setWidgetResizable(True)
-
         self.scroll.setHorizontalScrollBarPolicy(
             Qt.ScrollBarAlwaysOff
         )
-
-        self.scroll.setSizePolicy(
-            QSizePolicy.Expanding,
-            QSizePolicy.Expanding,
-        )
-
         self.scroll.setMinimumHeight(260)
 
         self.container = QWidget()
 
         self.items_layout = QVBoxLayout(self.container)
-
-        self.items_layout.setContentsMargins(
-            4,
-            4,
-            4,
-            4,
-        )
-
+        self.items_layout.setContentsMargins(4, 4, 4, 4)
         self.items_layout.setSpacing(4)
-
         self.items_layout.addStretch()
 
         self.scroll.setWidget(self.container)
 
-        root.addWidget(
-            self.scroll,
-            1,
-        )
+        root.addWidget(self.scroll, 1)
 
         bottom = QHBoxLayout()
 
         self.new_keyword = QLineEdit()
-
         self.new_keyword.setPlaceholderText(
             "New keyword..."
         )
 
         self.add_button = QPushButton("Add")
 
-        bottom.addWidget(
-            self.new_keyword,
-            1,
-        )
-
-        bottom.addWidget(
-            self.add_button
-        )
+        bottom.addWidget(self.new_keyword, 1)
+        bottom.addWidget(self.add_button)
 
         root.addLayout(bottom)
 
@@ -183,20 +138,13 @@ class KeywordManager(QWidget):
             "Sort A → Z"
         )
 
-        actions.addWidget(
-            self.delete_button
-        )
-
+        actions.addWidget(self.delete_button)
         actions.addStretch()
-
-        actions.addWidget(
-            self.sort_button
-        )
+        actions.addWidget(self.sort_button)
 
         root.addLayout(actions)
 
     def _create_shortcuts(self):
-
         QShortcut(
             QKeySequence.Delete,
             self,
@@ -221,429 +169,270 @@ class KeywordManager(QWidget):
             activated=self.select_all,
         )
 
-    # -----------------------------------------------------
+    def _connect(self):
+        self.add_button.clicked.connect(
+            self.add_from_input
+        )
 
-        def _connect(self):
+        self.new_keyword.returnPressed.connect(
+            self.add_from_input
+        )
 
-            self.add_button.clicked.connect(
-                self.add_from_input
-            )
+        self.delete_button.clicked.connect(
+            self.delete_selected
+        )
 
-            self.new_keyword.returnPressed.connect(
-                self.add_from_input
-            )
+        self.sort_button.clicked.connect(
+            self.sort_keywords
+        )
 
-            self.delete_button.clicked.connect(
-                self.delete_selected
-            )
+        self.search.textChanged.connect(
+            self.filter_keywords
+        )
 
-            self.sort_button.clicked.connect(
-                self.sort_keywords
-            )
+    def keywords(self) -> List[str]:
+        result = []
 
-            self.search.textChanged.connect(
-                self.filter_keywords
-            )
+        for item in self._items:
+            text = item.keyword()
 
-        # -----------------------------------------------------
+            if text:
+                result.append(text)
 
-        def keywords(self) -> List[str]:
+        return result
 
-            result = []
+    def set_keywords(
+        self,
+        keywords: List[str],
+    ):
+        self._ignore_signal = True
 
-            for widget in self._items:
+        self.clear()
 
-                text = widget.keyword()
+        seen = set()
 
-                if text:
-
-                    result.append(text)
-
-            return result
-
-        # -----------------------------------------------------
-
-        def set_keywords(
-            self,
-            keywords: List[str],
-        ):
-
-            self._ignore_signal = True
-
-            self.clear()
-
-            seen = set()
-
-            for keyword in keywords:
-
-                keyword = keyword.strip()
-
-                if not keyword:
-                    continue
-
-                lower = keyword.lower()
-
-                if lower in seen:
-                    continue
-
-                seen.add(lower)
-
-                self._add_item(keyword)
-
-            self._ignore_signal = False
-
-            self.update_counter()
-
-            self.emit_keywords()
-
-        # -----------------------------------------------------
-
-        def _add_item(
-            self,
-            keyword: str,
-        ):
-
-            widget = KeywordItem(keyword)
-
-            widget.remove_requested.connect(
-                self.remove_widget
-            )
-
-            widget.text_changed.connect(
-                self.keyword_changed
-            )
-
-            self._items.append(widget)
-
-            self.items_layout.insertWidget(
-                self.items_layout.count() - 1,
-                widget,
-            )
-
-        # -----------------------------------------------------
-
-        def add_from_input(self):
-
-            text = self.new_keyword.text().strip()
-
-            self.new_keyword.clear()
-
-            if not text:
-                return
-
-            text = text.replace(";", ",")
-
-            text = text.replace("\n", ",")
-
-            for keyword in text.split(","):
-
-                keyword = keyword.strip()
-
-                if keyword:
-
-                    self.add_keyword(keyword)
-
-        # -----------------------------------------------------
-
-        def add_keyword(
-            self,
-            keyword: str,
-        ):
-
+        for keyword in keywords:
             keyword = keyword.strip()
 
             if not keyword:
-                return
+                continue
 
-            if len(self._items) >= self.MAX_KEYWORDS:
+            lower = keyword.lower()
 
-                QMessageBox.warning(
-                    self,
-                    "Limit reached",
-                    f"Maximum {self.MAX_KEYWORDS} keywords.",
-                )
+            if lower in seen:
+                continue
 
-                return
-
-            existing = {
-                k.lower()
-                for k in self.keywords()
-            }
-
-            if keyword.lower() in existing:
-                return
+            seen.add(lower)
 
             self._add_item(keyword)
 
-            self.update_counter()
+        self._ignore_signal = False
 
-            self.emit_keywords()
+        self.update_counter()
+        self.emit_keywords()
 
-        # -----------------------------------------------------
+    def _add_item(
+        self,
+        keyword: str,
+    ):
+        item = KeywordItem(keyword)
 
-        def remove_widget(
-            self,
-            widget,
-        ):
+        item.remove_requested.connect(
+            self.remove_widget
+        )
 
-            if widget not in self._items:
-                return
+        item.text_changed.connect(
+            self.keyword_changed
+        )
 
-            self._items.remove(widget)
+        self._items.append(item)
 
-            self.items_layout.removeWidget(widget)
+        self.items_layout.insertWidget(
+            self.items_layout.count() - 1,
+            item,
+        )
 
-            widget.deleteLater()
+    def add_from_input(self):
+        text = self.new_keyword.text().strip()
 
-            self.update_counter()
+        self.new_keyword.clear()
 
-            self.emit_keywords()
+        if not text:
+            return
 
-        # -----------------------------------------------------
+        text = text.replace(";", ",")
+        text = text.replace("\n", ",")
 
-        def keyword_changed(self):
+        for keyword in text.split(","):
+            keyword = keyword.strip()
 
-            seen = set()
+            if keyword:
+                self.add_keyword(keyword)
 
-            duplicates = False
+    def add_keyword(
+        self,
+        keyword: str,
+    ):
+        keyword = keyword.strip()
 
-            for widget in self._items:
+        if not keyword:
+            return
 
-                text = widget.keyword()
+        if len(self._items) >= self.MAX_KEYWORDS:
+            QMessageBox.warning(
+                self,
+                "Limit reached",
+                f"Maximum {self.MAX_KEYWORDS} keywords.",
+            )
+            return
 
-                if not text:
-                    continue
+        existing = {
+            k.lower()
+            for k in self.keywords()
+        }
 
-                lower = text.lower()
+        if keyword.lower() in existing:
+            return
 
-                if lower in seen:
+        self._add_item(keyword)
 
-                    duplicates = True
+        self.update_counter()
+        self.emit_keywords()
 
-                    break
+    def remove_widget(
+        self,
+        widget,
+    ):
+        if widget not in self._items:
+            return
 
-                seen.add(lower)
+        self._items.remove(widget)
 
-            if duplicates:
+        self.items_layout.removeWidget(widget)
 
+        widget.deleteLater()
+
+        self.update_counter()
+        self.emit_keywords()
+
+    def keyword_changed(self):
+        seen = set()
+
+        for item in self._items:
+            text = item.keyword()
+
+            if not text:
+                continue
+
+            lower = text.lower()
+
+            if lower in seen:
                 QMessageBox.warning(
                     self,
                     "Duplicate keyword",
                     "Duplicate keywords are not allowed.",
                 )
+                break
 
-            self.update_counter()
+            seen.add(lower)
 
-            self.emit_keywords()
+        self.update_counter()
+        self.emit_keywords()
 
-        # -----------------------------------------------------
+    def delete_selected(self):
+        selected = []
 
-        def delete_selected(self):
+        for item in self._items:
+            if item.editor.hasFocus() or item.underMouse():
+                selected.append(item)
 
-            selected = []
+        if not selected:
+            return
 
-            for widget in self._items:
+        for item in selected:
+            self.items_layout.removeWidget(item)
+            self._items.remove(item)
+            item.deleteLater()
 
-                if widget.editor.hasFocus():
+        self.update_counter()
+        self.emit_keywords()
 
-                    selected.append(widget)
-
-                    continue
-
-                if widget.underMouse():
-
-                    selected.append(widget)
-
-            if not selected:
-                return
-
-            for widget in selected:
-
-                self.items_layout.removeWidget(widget)
-
-                self._items.remove(widget)
-
-                widget.deleteLater()
-
-            self.update_counter()
-
-            self.emit_keywords()
-
-        # -----------------------------------------------------
-
-        def sort_keywords(self):
-
-            values = sorted(
+    def sort_keywords(self):
+        self.set_keywords(
+            sorted(
                 self.keywords(),
                 key=str.lower,
             )
+        )
 
-            self.set_keywords(values)
+    def filter_keywords(self, text: str):
+        text = text.lower().strip()
 
-        # -----------------------------------------------------
-
-        def filter_keywords(
-            self,
-            text: str,
-        ):
-
-            text = text.lower().strip()
-
-            for widget in self._items:
-
-                visible = (
-                    not text
-                    or text in widget.keyword().lower()
-                )
-
-                widget.setVisible(
-                    visible
-                )
-
-        # -----------------------------------------------------
-
-        def update_counter(self):
-
-            self.counter.setText(
-                f"{len(self._items)} / {self.MAX_KEYWORDS}"
+        for item in self._items:
+            item.setVisible(
+                not text
+                or text in item.keyword().lower()
             )
 
-        # -----------------------------------------------------
+    def update_counter(self):
+        self.counter.setText(
+            f"{len(self._items)} / {self.MAX_KEYWORDS}"
+        )
 
-        def emit_keywords(self):
+    def emit_keywords(self):
+        if self._ignore_signal:
+            return
 
-            if self._ignore_signal:
-                return
+        self.update_counter()
 
-            self.update_counter()
+        self.keywords_changed.emit(
+            self.keywords()
+        )
 
-            self.keywords_changed.emit(
-                self.keywords()
-            )
+    def select_all(self):
+        if not self._items:
+            return
 
-        # -----------------------------------------------------
+        for item in self._items:
+            item.editor.selectAll()
 
-        def select_all(self):
+        self._items[0].editor.setFocus()
 
-            for widget in self._items:
+    def copy_selected(self):
+        values = []
 
-                widget.editor.selectAll()
+        for item in self._items:
+            if item.editor.hasFocus():
+                values.append(item.keyword())
 
-            if self._items:
-
-                self._items[0].editor.setFocus()
-            
-            # -----------------------------------------------------
-
-        def copy_selected(self):
-
-            values = []
-
-            for widget in self._items:
-
-                if widget.editor.hasFocus():
-
-                    values.append(
-                        widget.keyword()
-                    )
-
-            if not values:
-                return
-
+        if values:
             QApplication.clipboard().setText(
                 ", ".join(values)
             )
 
-        # -----------------------------------------------------
+    def paste_keywords(self):
+        text = QApplication.clipboard().text().strip()
 
-        def paste_keywords(self):
+        if not text:
+            return
 
-            text = (
-                QApplication.clipboard()
-                .text()
-                .strip()
-            )
+        text = text.replace(";", ",")
+        text = text.replace("\n", ",")
 
-            if not text:
-                return
+        for keyword in text.split(","):
+            keyword = keyword.strip()
 
-            text = text.replace(
-                ";",
-                ",",
-            )
+            if keyword:
+                self.add_keyword(keyword)
 
-            text = text.replace(
-                "\n",
-                ",",
-            )
+    def clear(self):
+        while self._items:
+            item = self._items.pop()
 
-            for keyword in text.split(","):
+            self.items_layout.removeWidget(item)
+            item.deleteLater()
 
-                keyword = keyword.strip()
+        self.update_counter()
 
-                if keyword:
-
-                    self.add_keyword(
-                        keyword
-                    )
-
-        # -----------------------------------------------------
-
-        def show_context_menu(
-            self,
-            pos,
-        ):
-
-            menu = QMenu(self)
-
-            copy_action = QAction(
-                "Copy",
-                self,
-            )
-
-            delete_action = QAction(
-                "Delete",
-                self,
-            )
-
-            copy_action.triggered.connect(
-                self.copy_selected
-            )
-
-            delete_action.triggered.connect(
-                self.delete_selected
-            )
-
-            menu.addAction(
-                copy_action
-            )
-
-            menu.addSeparator()
-
-            menu.addAction(
-                delete_action
-            )
-
-            menu.exec(
-                self.mapToGlobal(pos)
-            )
-
-        # -----------------------------------------------------
-
-        def clear(self):
-
-            while self._items:
-
-                widget = self._items.pop()
-
-                self.items_layout.removeWidget(
-                    widget
-                )
-
-                widget.deleteLater()
-
-            self.update_counter()
-
-            if not self._ignore_signal:
-
-                self.emit_keywords()
+        if not self._ignore_signal:
+            self.emit_keywords()       

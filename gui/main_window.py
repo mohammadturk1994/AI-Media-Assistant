@@ -64,8 +64,14 @@ class MainWindow(QMainWindow):
 
         root = QVBoxLayout(central)
 
+        root.setContentsMargins(12, 12, 12, 12)
+        root.setSpacing(12)
+
         folder_group = QGroupBox("Media Folder")
         folder_layout = QHBoxLayout(folder_group)
+
+        folder_layout.setContentsMargins(10, 10, 10, 10)
+        folder_layout.setSpacing(10)
 
         self.folder_label = QLabel("No folder selected")
         self.folder_label.setAlignment(
@@ -94,8 +100,11 @@ class MainWindow(QMainWindow):
         )
 
         area_layout = QHBoxLayout(
-           area_group
+            area_group
         )
+
+        area_layout.setContentsMargins(10, 10, 10, 10)
+        area_layout.setSpacing(10)
 
         self.area_input = QLineEdit()
 
@@ -116,13 +125,15 @@ class MainWindow(QMainWindow):
         )
 
         mode_layout = QHBoxLayout(
-           mode_group
+            mode_group
         )
+
+        mode_layout.setContentsMargins(10, 10, 10, 10)
+        mode_layout.setSpacing(10)
 
         self.analyze_radio = QRadioButton(
             "Analyze Only"
         )
-
         self.rename_radio = QRadioButton(
             "Rename Files"
         )
@@ -164,6 +175,7 @@ class MainWindow(QMainWindow):
         root.addWidget(mode_group)
 
         self.progress = QProgressBar()
+        self.progress.setFixedHeight(22)
 
         root.addWidget(self.progress)
 
@@ -181,8 +193,8 @@ class MainWindow(QMainWindow):
         right_panel = QWidget()
         right_layout = QVBoxLayout(right_panel)
 
-        right_layout.setContentsMargins(0, 0, 0, 0)
-        right_layout.setSpacing(12)
+        right_layout.setContentsMargins(10, 10, 10, 10)
+        right_layout.setSpacing(10)
 
         right_layout.addWidget(self.metadata_editor)
         right_layout.addWidget(self.quality_panel)
@@ -197,9 +209,15 @@ class MainWindow(QMainWindow):
         splitter.addWidget(self.asset_preview)
         splitter.addWidget(metadata_scroll)
 
-        splitter.setStretchFactor(0, 2)
-        splitter.setStretchFactor(1, 2)
-        splitter.setStretchFactor(2, 4)
+        splitter.setStretchFactor(0, 3)
+        splitter.setStretchFactor(1, 3)
+        splitter.setStretchFactor(2, 3)
+
+        splitter.setSizes([
+            420,
+            520,
+            520,
+        ])
 
         splitter.setMinimumHeight(400)
 
@@ -210,15 +228,17 @@ class MainWindow(QMainWindow):
 
         self.log_panel = LogPanel()
 
-        self.log_panel.setMaximumHeight(
-            150
-        )
+        self.log_panel.setMaximumHeight(100)
+        self.log_panel.setMinimumHeight(70)
 
         root.addWidget(
             self.log_panel
         )
 
         buttons = QHBoxLayout()
+
+        buttons.setContentsMargins(10, 10, 10, 10)
+        buttons.setSpacing(10)
 
         buttons.addStretch()
 
@@ -465,7 +485,7 @@ class MainWindow(QMainWindow):
 
             return
 
-        self.asset_preview.display_image(
+        self.asset_preview.display_asset(
             result.final_path
         )
 
@@ -533,7 +553,7 @@ class MainWindow(QMainWindow):
                 result
             )
 
-            self.asset_preview.display_image(
+            self.asset_preview.display_asset(
                 result.final_path
             )
 

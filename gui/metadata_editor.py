@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from gui.keyword_manager import KeywordManager
+from gui.keyword_dialog import KeywordDialog
 from media import generate_filename
 from models import Metadata, ProcessingResult
 
@@ -43,6 +43,8 @@ class MetadataEditor(QWidget):
 
         self.current_suffix = ""
 
+        self.current_keywords = []
+
 
         self.filename = QLineEdit()
 
@@ -63,10 +65,20 @@ class MetadataEditor(QWidget):
         self.description.setMaximumHeight(
             140
         )
+        self.description.setSizePolicy(
+            QSizePolicy.Expanding,
+            QSizePolicy.Fixed,
+        )
 
 
-        self.keyword_editor = KeywordManager()
+        self.keyword_preview = QLabel()
+        self.keyword_preview.setWordWrap(True)
+        self.keyword_preview.setMinimumHeight(55)
+        self.keyword_preview.setAlignment(Qt.AlignTop | Qt.AlignLeft)
 
+        self.edit_keywords_button = QPushButton(
+            "Edit Keywords..."
+        )
 
         self.location = QLineEdit()
         self.location.setMinimumHeight(30)
@@ -116,15 +128,20 @@ class MetadataEditor(QWidget):
             metadata_group
         )
 
+        form.setContentsMargins(10, 10, 10, 10)
+        form.setSpacing(8)
+
         form.setRowWrapPolicy(QFormLayout.DontWrapRows)
         form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
 
         form.setLabelAlignment(Qt.AlignLeft | Qt.AlignTop)
-        form.setHorizontalSpacing(15)
+        form.setHorizontalSpacing(8)
         form.setVerticalSpacing(8)
         form.setFieldGrowthPolicy(
             QFormLayout.ExpandingFieldsGrow
         )
+        form.setFormAlignment(Qt.AlignTop)
+        form.setLabelAlignment(Qt.AlignLeft | Qt.AlignVCenter)
 
 
         form.addRow(
@@ -147,23 +164,18 @@ class MetadataEditor(QWidget):
 
         keyword_container = QWidget()
 
-        keyword_container.setSizePolicy(
-            QSizePolicy.Expanding,
-            QSizePolicy.Expanding,
-        )
-
         keyword_layout = QVBoxLayout(keyword_container)
 
         keyword_layout.setContentsMargins(0, 0, 0, 0)
-        keyword_layout.setSpacing(0)
+        keyword_layout.setSpacing(6)
 
-        self.keyword_editor.setSizePolicy(
-            QSizePolicy.Expanding,
-            QSizePolicy.Expanding,
+        keyword_layout.addWidget(
+            self.keyword_preview
         )
 
         keyword_layout.addWidget(
-            self.keyword_editor
+            self.edit_keywords_button,
+            alignment=Qt.AlignRight,
         )
 
         form.addRow(
@@ -343,8 +355,8 @@ class MetadataEditor(QWidget):
         )
 
 
-        self.keyword_editor.keywords_changed.connect(
-            self._mark_modified
+        self.edit_keywords_button.clicked.connect(
+            self.edit_keywords
         )
 
 
@@ -382,7 +394,25 @@ class MetadataEditor(QWidget):
             self.regenerate_requested.emit(
                 "all"
             )
+            
         )
+    def edit_keywords(self):
+
+        dialog = KeywordDialog(
+            self.current_keywords,
+            self,
+        )
+
+        if dialog.exec():
+
+            self.current_keywords = dialog.keywords()
+
+            self.keyword_preview.setText(
+                ", ".join(self.current_keywords)
+            )
+
+            self._mark_modified()
+
 
     # -------------------------------------------------
 
@@ -402,7 +432,8 @@ class MetadataEditor(QWidget):
 
         self.description.clear()
 
-        self.keyword_editor.clear()
+        self.current_keywords = []
+        self.keyword_preview.clear()
 
         self.location.clear()
 
@@ -545,8 +576,10 @@ class MetadataEditor(QWidget):
         )
 
 
-        self.keyword_editor.set_keywords(
-            metadata.keywords
+        self.current_keywords = list(metadata.keywords)
+
+        self.keyword_preview.setText(
+            ", ".join(self.current_keywords)
         )
 
 
@@ -665,9 +698,7 @@ class MetadataEditor(QWidget):
         )
 
 
-        metadata.keywords = (
-            self.keyword_editor.keywords()
-        )
+        metadata.keywords = list(self.current_keywords)
 
 
         metadata.filename = generate_filename(
@@ -750,13 +781,15 @@ class MetadataEditor(QWidget):
 
     # -------------------------------------------------
 
-    def set_keywords(
-        self,
-        keywords: list[str],
-    ):
+def set_keywords(
+    self,
+    keywords: list[str],
+):
 
-        self.keyword_editor.set_keywords(
-            keywords
-        )
+    self.current_keywords = list(keywords)
 
-        self._mark_modified()
+    self.keyword_preview.setText(
+        ", ".join(self.current_keywords)
+    )
+
+    self._mark_modified()

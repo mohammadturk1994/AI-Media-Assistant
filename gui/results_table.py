@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QSize
 from PySide6.QtGui import QColor, QBrush
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -21,45 +21,63 @@ class ResultsTable(QTableWidget):
     ]
 
     def __init__(self):
-
         super().__init__(0, len(self.HEADERS))
 
         self.results: list[ProcessingResult] = []
 
-        self.setHorizontalHeaderLabels(
-            self.HEADERS
-        )
+        self.setHorizontalHeaderLabels(self.HEADERS)
 
         self.setSelectionBehavior(
             QAbstractItemView.SelectRows
         )
-
         self.setSelectionMode(
             QAbstractItemView.ExtendedSelection
         )
-
         self.setEditTriggers(
             QAbstractItemView.NoEditTriggers
         )
 
         self.setAlternatingRowColors(True)
-
         self.setSortingEnabled(False)
 
+        self.setShowGrid(False)
+        self.setFocusPolicy(Qt.NoFocus)
+        self.setStyleSheet("""
+        QTableWidget::item {
+            padding: 4px;
+        }
+
+        QTableWidget::item:selected {
+            background-color: #2d5f9a;
+            color: white;
+        }
+
+        QTableWidget::item:focus {
+            outline: none;
+        }
+        """)
+        self.setWordWrap(False)
+
+        self.setIconSize(QSize(18, 18))
+
         self.verticalHeader().setVisible(False)
+        self.verticalHeader().setDefaultSectionSize(34)
 
         header = self.horizontalHeader()
-
         header.setStretchLastSection(False)
+        header.setDefaultAlignment(
+            Qt.AlignLeft | Qt.AlignVCenter
+        )
+        header.setMinimumSectionSize(60)
 
         header.setSectionResizeMode(
             0,
-            QHeaderView.ResizeToContents,
+            QHeaderView.Fixed,
         )
 
         header.setSectionResizeMode(
             1,
-            QHeaderView.Stretch,
+            QHeaderView.ResizeToContents,
         )
 
         header.setSectionResizeMode(
@@ -69,18 +87,22 @@ class ResultsTable(QTableWidget):
 
         header.setSectionResizeMode(
             3,
-            QHeaderView.ResizeToContents,
+            QHeaderView.Fixed,
         )
 
         header.setSectionResizeMode(
             4,
-            QHeaderView.ResizeToContents,
+            QHeaderView.Fixed,
         )
+
+        self.setColumnWidth(0, 80)
+        self.setColumnWidth(2, 320)
+        self.setColumnWidth(3, 75)
+        self.setColumnWidth(4, 110)
 
     # -------------------------------------------------
 
     def clear_results(self):
-
         self.results.clear()
         self.setRowCount(0)
 
@@ -90,7 +112,6 @@ class ResultsTable(QTableWidget):
         self,
         result: ProcessingResult,
     ):
-
         row = self.rowCount()
 
         self.insertRow(row)
@@ -108,13 +129,10 @@ class ResultsTable(QTableWidget):
         self,
         result: ProcessingResult,
     ):
-
         try:
-
             row = self.results.index(result)
 
         except ValueError:
-
             return
 
         self._populate_row(
@@ -125,7 +143,6 @@ class ResultsTable(QTableWidget):
     # -------------------------------------------------
 
     def refresh_current(self):
-
         result = self.current_result()
 
         if result is None:
@@ -140,7 +157,6 @@ class ResultsTable(QTableWidget):
         row: int,
         result: ProcessingResult,
     ):
-
         metadata = result.metadata
 
         if metadata is None:
@@ -165,33 +181,24 @@ class ResultsTable(QTableWidget):
                 result.final_path.name,
                 metadata.title,
                 str(metadata.quality_score),
-                (
-                    "Editorial"
-                    if metadata.editorial
-                    else "Commercial"
-                ),
+                "Editorial"
+                if metadata.editorial
+                else "Commercial",
             ]
 
         for column, value in enumerate(values):
 
-            item = QTableWidgetItem(
-                str(value)
-            )
+            item = QTableWidgetItem(str(value))
 
             if column == 0:
+                item.setTextAlignment(Qt.AlignCenter)
 
-                item.setTextAlignment(
-                    Qt.AlignCenter
-                )
+            self.setItem(row, column, item)
 
-            self.setItem(
-                row,
-                column,
-                item,
-            )
+            if column == 3:
+                item.setSelected(False)
 
         if metadata is not None:
-
             self._apply_quality_color(
                 row,
                 metadata.quality_score,
@@ -204,48 +211,27 @@ class ResultsTable(QTableWidget):
         row: int,
         score: int,
     ):
-
         if score >= 90:
-
-            color = QColor(
-                210,
-                255,
-                210,
-            )
+            color = QColor(210, 255, 210)
 
         elif score >= 70:
-
-            color = QColor(
-                255,
-                248,
-                210,
-            )
+            color = QColor(255, 248, 210)
 
         else:
-
-            color = QColor(
-                255,
-                220,
-                220,
-            )
+            color = QColor(255, 220, 220)
 
         brush = QBrush(color)
 
-        for column in range(
-            self.columnCount()
-        ):
+        item = self.item(row, 3)
+            
+        if score >= 90:
+            item.setForeground(QBrush(QColor("#66d17a")))   # Green
 
-            item = self.item(
-                row,
-                column,
-            )
+        elif score >= 70:
+            item.setForeground(QBrush(QColor("#e5c95c")))   # Yellow
 
-            if item is not None:
-
-                item.setBackground(
-                    brush
-                )
-
+        else:
+            item.setForeground(QBrush(QColor("#e06666")))   # Red
     # -------------------------------------------------
 
     def current_result(
