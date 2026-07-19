@@ -1,18 +1,28 @@
-MODEL = "gemma3:12b"
+# -------------------------
+# Application
+# -------------------------
 
-OLLAMA_URL = "http://localhost:11434/api/chat"
+APP_NAME: str = "AI Media Assistant"
+APP_VERSION: str = "4.3"
 
-AI_TEMPERATURE = 0.0
 
-MAX_KEYWORDS = 49
+# -------------------------
+# Ollama
+# -------------------------
 
-MAX_TITLE_LENGTH = 200
+MODEL: str = "gemma3:12b"
+OLLAMA_URL: str = "http://localhost:11434/api/chat"
+AI_TEMPERATURE: float = 0.0
 
-MAX_DESCRIPTION_LENGTH = 2000
+# These allow future use of different models
+ANALYSIS_MODEL: str = MODEL
+METADATA_MODEL: str = MODEL
 
-ANALYSIS_MODEL = MODEL
 
-METADATA_MODEL = MODEL
+# -------------------------
+# Metadata Limits
+# -------------------------
 
-APP_NAME = "AI Media Assistant"
-APP_VERSION = "4.3"
+MAX_KEYWORDS: int = 49
+MAX_TITLE_LENGTH: int = 200
+MAX_DESCRIPTION_LENGTH: int = 2000

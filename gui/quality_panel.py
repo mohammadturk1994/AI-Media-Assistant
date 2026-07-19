@@ -40,15 +40,15 @@ class QualityPanel(QGroupBox):
         self.suggestions.setReadOnly(True)
         self.suggestions.setMaximumHeight(90)
 
-        self.auto_fix = QPushButton(
-            "Auto Fix Metadata"
+        self.validate_button = QPushButton(
+            "Validate Metadata"
         )
 
-        self.auto_fix.clicked.connect(
+        self.validate_button.clicked.connect(
             self.auto_fix_requested.emit
         )
 
-        self.auto_fix.setEnabled(False)
+        self.validate_button.setEnabled(False)
 
         layout.addWidget(self.score)
         layout.addWidget(self.progress)
@@ -60,7 +60,7 @@ class QualityPanel(QGroupBox):
         layout.addWidget(QLabel("Suggestions"))
         layout.addWidget(self.suggestions)
 
-        layout.addWidget(self.auto_fix)
+        layout.addWidget(self.validate_button)
 
         self.clear()
 
@@ -83,7 +83,7 @@ class QualityPanel(QGroupBox):
 
         self.suggestions.clear()
 
-        self.auto_fix.setEnabled(False)
+        self.validate_button.setEnabled(False)
 
     def _score_color(
         self,
@@ -207,4 +207,4 @@ class QualityPanel(QGroupBox):
             else "Metadata quality is excellent."
         )
 
-        self.auto_fix.setEnabled(True)
+        self.validate_button.setEnabled(True)

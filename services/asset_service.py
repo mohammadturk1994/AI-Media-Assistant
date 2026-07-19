@@ -29,8 +29,8 @@ class AssetService:
         the original filename is restored.
         """
 
-        original_path = image_path
-        current_path = image_path
+        original_path = Path(image_path)
+        current_path = original_path
         renamed = False
 
         try:
@@ -64,15 +64,13 @@ class AssetService:
 
                 try:
 
-                    current_path.rename(
-                        original_path
-                    )
+                    current_path.rename(original_path)
 
-                except Exception:
+                except OSError:
                     pass
 
             raise AssetServiceError(
-                str(exc)
+                f"Failed to apply metadata: {exc}"
             ) from exc
 
     @staticmethod

@@ -1,5 +1,8 @@
+from __future__ import annotations
+
 import base64
 from pathlib import Path
+from typing import Sequence
 
 import requests
 
@@ -9,29 +12,26 @@ from config import (
     OLLAMA_URL,
 )
 
-
 REQUEST_TIMEOUT = 300
 
 
-
 class AIError(Exception):
-    pass
-
+    """Raised when communication with Ollama fails."""
 
 
 def _chat(
     model: str,
     system: str,
     user: str,
-    images=None,
+    images: Sequence[str] | None = None,
 ) -> str:
+    """
+    Send a chat request to Ollama and return the assistant response.
+    """
 
-
-    messages = []
-
-
+    messages: list[dict[str, object]] = []
+    
     if system:
-
         messages.append(
             {
                 "role": "system",
@@ -39,25 +39,17 @@ def _chat(
             }
         )
 
-
-    message = {
+    user_message: dict[str, object] = {
         "role": "user",
         "content": user,
     }
 
-
     if images:
+        user_message["images"] = list(images)
 
-        message["images"] = images
-
-
-    messages.append(
-        message
-    )
-
+    messages.append(user_message)
 
     try:
-
         response = requests.post(
             OLLAMA_URL,
             json={
@@ -68,23 +60,38 @@ def _chat(
             timeout=REQUEST_TIMEOUT,
         )
 
-
         response.raise_for_status()
 
+    except requests.RequestException as exc:
+        raise AIError(f"Ollama request failed: {exc}") from exc
 
-        return (
-            response.json()
-            ["message"]
-            ["content"]
-            .strip()
-        )
+    try:
+        data = response.json()
+    except ValueError as exc:
+        raise AIError("Ollama returned invalid JSON.") from exc
+
+    try:
+        content = data["message"]["content"]
+    except (KeyError, TypeError) as exc:
+        raise AIError("Unexpected response from Ollama.") from exc
+
+    if not isinstance(content, str):
+        raise AIError("Ollama response content is not text.")
+
+    return content.strip()
 
 
-    except Exception as exc:
+def _encode_image(image_path: str) -> str:
+    """
+    Read an image and return its Base64 representation.
+    """
 
-        raise AIError(
-            str(exc)
-        ) from exc
+    path = Path(image_path)
+
+    try:
+        return base64.b64encode(path.read_bytes()).decode("utf-8")
+    except OSError as exc:
+        raise AIError(f"Unable to read image: {path}") from exc
 
 
 
@@ -200,61 +207,35 @@ Return JSON only.
 
 
 
-def _encode_image(
-    image_path: str,
-) -> str:
-
-
-    image = Path(
-        image_path
-    ).read_bytes()
-
-
-    return base64.b64encode(
-        image
-    ).decode()
-
-
-
-def analyze_image(
-    image_path: str,
-) -> str:
-
+def analyze_image(image_path: str) -> str:
+    """
+    Analyze a single image.
+    """
 
     return _chat(
-        ANALYSIS_MODEL,
-        ANALYSIS_PROMPT,
-        "Analyze this image.",
-        [
-            _encode_image(
-                image_path
-            )
+        model=ANALYSIS_MODEL,
+        system=ANALYSIS_PROMPT,
+        user="Analyze this image.",
+        images=[
+            _encode_image(image_path),
         ],
     )
 
 
+def analyze_images(image_paths: list[str]) -> str:
+    """
+    Analyze multiple sequential frames representing one video.
+    """
 
-def analyze_images(
-    image_paths: list[str],
-) -> str:
-
-
-    images = []
-
-
-    for image_path in image_paths:
-
-        images.append(
-            _encode_image(
-                image_path
-            )
-        )
-
+    encoded_images = [
+        _encode_image(path)
+        for path in image_paths
+    ]
 
     return _chat(
-        ANALYSIS_MODEL,
-        ANALYSIS_PROMPT,
-        """
+        model=ANALYSIS_MODEL,
+        system=ANALYSIS_PROMPT,
+        user="""
 These are sequential frames from ONE video.
 
 Analyze them as a continuous video clip.
@@ -272,145 +253,111 @@ Understand:
 The goal is to create professional stock footage metadata.
 
 Return ONE combined JSON analysis.
-
 """,
-        images,
+        images=encoded_images,
     )
 
 
+def analyze_video_sequence(frame_paths: list[str]) -> str:
+    """
+    Analyze a sequence of video frames.
+    """
 
-def analyze_video_sequence(
-    frame_paths: list[str],
-) -> str:
-
-
-    return analyze_images(
-        frame_paths
-    )
+    return analyze_images(frame_paths)
 
 
-
-def generate_metadata(
-    prompt: str,
-) -> str:
-
+def generate_metadata(prompt: str) -> str:
+    """
+    Generate structured metadata from a prompt.
+    """
 
     return _chat(
-        METADATA_MODEL,
-        "",
-        prompt,
+        model=METADATA_MODEL,
+        system="",
+        user=prompt,
     )
 
-def optimize_metadata(
-    metadata,
-) -> str:
 
-    prompt = f"""
-You are an Adobe Stock metadata expert.
-
-Your job is NOT to rewrite everything.
-
-Improve the metadata only if necessary.
-
-Rules:
-
-- Keep the title factual.
-- Keep the description natural.
-- Keep between 45 and 49 keywords.
-- Remove duplicate keywords.
-- Remove weak words like:
-  beautiful
-  amazing
-  nice
-  stunning
-  gorgeous
-- Remove repeated concepts.
-- Keep the most important keywords first.
-- Do not invent anything not visible.
-- Preserve commercial/editorial suitability.
-
-Return ONLY valid JSON.
-
-{{
-    "title":"",
-    "description":"",
-    "keywords":[]
-}}
-
-Current metadata
-
-Title:
-{metadata.title}
-
-Description:
-{metadata.description}
-
-Keywords:
-{", ".join(metadata.keywords)}
-"""
+def generate_title(prompt: str) -> str:
+    """
+    Generate an Adobe Stock title.
+    """
 
     return _chat(
-        METADATA_MODEL,
-        "",
-        prompt,
+        model=METADATA_MODEL,
+        system="Return ONLY a professional Adobe Stock title.",
+        user=prompt,
     )
 
-def generate_title(
-    prompt: str,
-) -> str:
 
+def generate_description(prompt: str) -> str:
+    """
+    Generate an Adobe Stock description.
+    """
 
     return _chat(
-        METADATA_MODEL,
-        "Return ONLY a professional Adobe Stock title.",
-        prompt,
+        model=METADATA_MODEL,
+        system="Return ONLY a professional Adobe Stock description.",
+        user=prompt,
     )
 
 
-
-def generate_description(
-    prompt: str,
-) -> str:
-
-
-    return _chat(
-        METADATA_MODEL,
-        "Return ONLY a professional Adobe Stock description.",
-        prompt,
-    )
-
-
-
-def generate_keywords(
-        prompt: str,
-) -> list[str]:
-
+def generate_keywords(prompt: str) -> list[str]:
+    """
+    Generate Adobe Stock keywords.
+    """
 
     response = _chat(
-        METADATA_MODEL,
-        "Return ONLY comma-separated Adobe Stock keywords.",
-        prompt,
+        model=METADATA_MODEL,
+        system="Return ONLY comma-separated Adobe Stock keywords.",
+        user=prompt,
     )
 
+    keywords: list[str] = []
+    seen: set[str] = set()
 
-    return [
-        keyword.strip()
-        for keyword in response.split(",")
-        if keyword.strip()
-    ]
+    for keyword in response.split(","):
+        keyword = keyword.strip()
+
+        if not keyword:
+            continue
+
+        normalized = keyword.casefold()
+
+        if normalized in seen:
+            continue
+
+        seen.add(normalized)
+        keywords.append(keyword)
+
+        if keyword in seen:
+            continue
+
+        seen.add(keyword)
+        keywords.append(keyword)
+
+    return keywords
 
 
+def regenerate_field(metadata, field: str):
+    """
+    Regenerate a single metadata field while preserving context.
+    """
 
-def regenerate_field(
-    metadata,
-    field: str,
-):
+    field = field.strip().lower()
 
-    field = field.lower()
+    generators = {
+        "title": generate_title,
+        "description": generate_description,
+        "keywords": generate_keywords,
+    }
 
+    generator = generators.get(field)
+
+    if generator is None:
+        raise ValueError(f"Unsupported regeneration field: {field}")
 
     prompt = f"""
-
 Regenerate ONLY the {field}.
 
 Current metadata:
@@ -439,32 +386,7 @@ Movement:
 Camera:
 {metadata.camera_type}
 
-
 Return ONLY the regenerated {field}.
-
 """
 
-
-    generators = {
-
-        "title": generate_title,
-
-        "description": generate_description,
-
-        "keywords": generate_keywords,
-
-    }
-
-
-    try:
-
-        return generators[field](
-            prompt
-        )
-
-
-    except KeyError:
-
-        raise ValueError(
-            f"Unsupported regeneration field: {field}"
-        )
+    return generator(prompt)

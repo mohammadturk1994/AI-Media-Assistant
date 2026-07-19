@@ -60,22 +60,12 @@ def get_media_files(
     folder: Path,
 ) -> list[Path]:
 
-    files = []
-
-    for file in folder.rglob("*"):
-
-        if (
-            file.is_file()
-            and file.suffix.lower()
-            in SUPPORTED_EXTENSIONS
-        ):
-
-            files.append(file)
-
-    files.sort()
-
-    return files
-
+    return sorted(
+        file
+        for file in Path(folder).rglob("*")
+        if file.is_file()
+        and file.suffix.lower() in SUPPORTED_EXTENSIONS
+    )
 
 
 def _clean_words(
@@ -117,14 +107,16 @@ def _clean_words(
 
     words = value.split()
 
-
     cleaned = []
+    seen = set()
 
     for word in words:
 
-        if word not in cleaned:
+        if word in seen:
+            continue
 
-            cleaned.append(word)
+        seen.add(word)
+        cleaned.append(word)
 
 
     return "_".join(cleaned)
@@ -269,9 +261,9 @@ def unique_path(
     path: Path,
 ) -> Path:
 
+    path = Path(path)
 
     if not path.exists():
-
         return path
 
 
@@ -299,25 +291,22 @@ def rename_file(
     metadata: Metadata,
 ) -> Path:
 
-
     new_name = build_filename(
         metadata,
         original_path.suffix,
         original_path,
     )
 
-
     destination = unique_path(
-        original_path.with_name(
-            new_name
-        )
+        original_path.with_name(new_name)
     )
 
+    if original_path.resolve() == destination.resolve():
+        return original_path
 
     shutil.move(
         str(original_path),
         str(destination),
     )
-
 
     return destination

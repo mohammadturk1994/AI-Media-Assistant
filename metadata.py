@@ -2,7 +2,6 @@ import json
 import re
 
 from ai import generate_metadata as ai_generate_metadata
-
 from config import MAX_KEYWORDS
 
 from knowledge import knowledge
@@ -13,12 +12,15 @@ from models import (
 )
 
 from normalization import (
-    normalize_keywords,
     normalize_location,
     normalize_season,
     normalize_subject,
     normalize_time,
     normalize_view,
+)
+
+from keyword_optimizer import (
+    optimize_keywords,
 )
 
 
@@ -60,19 +62,19 @@ def _build_location_context(
 
     return f"""
 City:
-{info['city']}
+{info.get("city", "")}
 
 Province:
-{info['province']}
+{info.get("province", "")}
 
 Country:
-{info['country']}
+{info.get("country", "")}
 
 Region:
-{info['region']}
+{info.get("region", "")}
 
 Suggested keywords:
-{", ".join(info["keywords"])}
+{", ".join(info.get("keywords", []))}
 """
 
 
@@ -142,15 +144,79 @@ Bad:
 
 TITLE:
 
-Create a professional stock title.
+Create a professional Adobe Stock title.
+
+PHOTO TITLE FORMAT:
+
+Main subject + key characteristic + location
+
+Examples:
+
+- Modern apartment living room with sea view in Alanya, Turkey
+- Sandy beach with turquoise water in Antalya, Turkey
+- Luxury residential building exterior at sunset
+- Traditional fishing boats in a quiet Mediterranean harbor
+
+VIDEO TITLE FORMAT:
+
+Camera movement + main subject + location
+
+Examples:
+
+- Drone orbit around Alanya Castle overlooking the Mediterranean Sea
+- Forward aerial flight above Mahmutlar coastline in Turkey
+- Slow gimbal walk through a modern apartment living room
+- Ascending drone reveal of a coastal city skyline
+
+Rules:
+
+- Natural English only.
+- 6–15 words.
+- No marketing language.
+- No keyword stuffing.
+- Do not repeat words.
+- Do not use ALL CAPS.
+- Be specific and factually accurate.
+- Include the location only when it is known with confidence.
+- For videos, describe the camera movement when it is visible.
 
 DESCRIPTION:
 
-Describe the footage story, not only objects.
+Write a professional Adobe Stock description.
 
+Rules:
 
-Generate approximately {MAX_KEYWORDS} keywords.
+- 1–2 sentences.
+- Describe what is actually visible.
+- Mention the main subject first.
+- Mention the location only if known.
+- For videos, include the camera movement naturally.
+- Do not invent facts.
+- Do not use promotional language.
+- Write in clear, natural English.
 
+Return exactly {MAX_KEYWORDS} unique keywords.
+
+Order the keywords by Adobe Stock importance.
+
+Priority:
+
+1. Main subject
+2. Primary concepts
+3. Location
+4. Environment
+5. Camera angle, view and movement
+6. Supporting descriptive keywords
+
+The first keywords must be the strongest and most searchable.
+
+Rules:
+
+- Do not exceed {MAX_KEYWORDS} keywords.
+- Do not use duplicate keywords.
+- Do not repeat the same concept using singular/plural forms.
+- Do not include irrelevant or weak filler keywords.
+- Prefer highly searchable Adobe Stock keywords.
 
 
 Location knowledge:
@@ -231,44 +297,34 @@ Notes:
 
 
 
-def _parse_response(
-    response: str,
-) -> dict:
-
+def _parse_response(response: str) -> dict:
+    """
+    Parse the JSON returned by the AI.
+    """
 
     response = response.strip()
 
+    match = re.search(
+        r"```(?:json)?\s*(.*?)\s*```",
+        response,
+        re.DOTALL,
+    )
 
-    if response.startswith("```"):
+    if match:
+        response = match.group(1)
 
-        response = re.sub(
-            r"^```(?:json)?",
-            "",
-            response,
-        )
-
-        response = re.sub(
-            r"```$",
-            "",
-            response,
-        ).strip()
-
+    decoder = json.JSONDecoder()
 
     start = response.find("{")
 
-    end = response.rfind("}")
+    while start != -1:
+        try:
+            data, _ = decoder.raw_decode(response[start:])
+            return data
+        except json.JSONDecodeError:
+            start = response.find("{", start + 1)
 
-
-    if start == -1 or end == -1:
-
-        raise ValueError(
-            "AI did not return valid JSON."
-        )
-
-
-    return json.loads(
-        response[start:end + 1]
-    )
+    raise ValueError("AI did not return valid JSON.")
 
 
 
@@ -293,24 +349,8 @@ def generate_metadata(
     )
 
 
-    print(
-        "\n========== RAW AI RESPONSE =========="
-    )
-
-    print(response)
-
-    print(
-        "=====================================\n"
-    )
-
-
     data = _parse_response(
         response
-    )
-
-    print(
-    "PARSED KEYWORDS:",
-    data.get("keywords")
     )
 
 
@@ -386,13 +426,13 @@ def generate_metadata(
         ).strip(),
 
 
-        keywords=normalize_keywords(
+        keywords=optimize_keywords(
             data.get(
                 "keywords",
                 [],
-            )
-        ),
-
+            ),
+            analysis,
+        )[:MAX_KEYWORDS],
 
         editorial=bool(
             data.get(

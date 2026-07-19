@@ -4,8 +4,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
-
-@dataclass(slots=True)
+@dataclass(slots=True, kw_only=True)
 class MediaAnalysis:
 
     media_type: str
@@ -18,7 +17,6 @@ class MediaAnalysis:
         default_factory=list
     )
 
-
     # --------------------------
     # Location
     # --------------------------
@@ -28,8 +26,6 @@ class MediaAnalysis:
     area: str = ""
 
     location_type: str = ""
-
-
 
     # --------------------------
     # Environment
@@ -51,8 +47,6 @@ class MediaAnalysis:
 
     mood: str = ""
 
-
-
     # --------------------------
     # Camera / Photography
     # --------------------------
@@ -60,8 +54,6 @@ class MediaAnalysis:
     camera_angle: str = ""
 
     shot_type: str = ""
-
-
 
     # --------------------------
     # Video-specific
@@ -80,8 +72,6 @@ class MediaAnalysis:
     end_scene: str = ""
 
     reveal: str = ""
-
-
 
     # --------------------------
     # Detection
@@ -108,9 +98,7 @@ class MediaAnalysis:
     notes: str = ""
 
 
-
-
-@dataclass(slots=True)
+@dataclass(slots=True, kw_only=True)
 class Metadata:
 
     filename: str = ""
@@ -145,8 +133,11 @@ class Metadata:
 
     quality_score: int = 0
 
-    modified: bool = False
+    quality_issues: list[str] = field(
+        default_factory=list
+    )
 
+    modified: bool = False
 
     @property
     def has_keywords(self) -> bool:
@@ -155,16 +146,13 @@ class Metadata:
             self.keywords
         )
 
-
     @property
     def is_editorial(self) -> bool:
 
         return self.editorial
 
 
-
-
-@dataclass(slots=True)
+@dataclass(slots=True, kw_only=True)
 class ProcessingResult:
 
     original_path: Path
@@ -185,7 +173,6 @@ class ProcessingResult:
         default_factory=list
     )
 
-
     @property
     def renamed(self) -> bool:
 
@@ -194,12 +181,10 @@ class ProcessingResult:
             != self.final_path
         )
 
-
     @property
     def success(self) -> bool:
 
         return not self.errors
-
 
     @property
     def has_warnings(self) -> bool:

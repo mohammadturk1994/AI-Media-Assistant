@@ -1,4 +1,6 @@
 from pathlib import Path
+from settings import settings
+from gui.settings_dialog import SettingsDialog
 from PySide6.QtWidgets import QScrollArea, QFrame
 from PySide6.QtCore import Qt, QThread
 from PySide6.QtWidgets import (
@@ -20,7 +22,9 @@ from PySide6.QtWidgets import (
 )
 
 from ai import regenerate_field
+
 from config import APP_NAME, APP_VERSION
+
 from media import get_media_files
 from services.asset_service import AssetService
 from worker import ProcessingWorker
@@ -240,6 +244,18 @@ class MainWindow(QMainWindow):
         buttons.setContentsMargins(10, 10, 10, 10)
         buttons.setSpacing(10)
 
+        self.settings_button = QPushButton(
+            "Settings"
+        )
+
+        self.settings_button.clicked.connect(
+            self.open_settings
+        )
+
+        buttons.addWidget(
+            self.settings_button
+        )
+
         buttons.addStretch()
 
         self.start_button = QPushButton(
@@ -323,6 +339,20 @@ class MainWindow(QMainWindow):
         return "analyze"
 
     # --------------------------------------------------
+
+    def open_settings(self):
+
+        dialog = SettingsDialog(self)
+
+        if dialog.exec():
+
+            self.statusBar().showMessage(
+                "Settings saved.",
+                3000,
+            )
+
+    # --------------------------------------------------
+
 
     def process_files(self):
 
@@ -435,13 +465,18 @@ class MainWindow(QMainWindow):
 
     def processing_current_file(
         self,
-        image,
+        data,
     ):
 
+        index, total, image = data
+
         self.write(
-            f"Processing: {image.name}"
+            f"[{index}/{total}] Processing: {image.name}"
         )
 
+        self.statusBar().showMessage(
+            f"Processing {index}/{total}: {image.name}"
+        )
     # --------------------------------------------------
 
     def processing_result(
@@ -711,11 +746,62 @@ class MainWindow(QMainWindow):
 
         self.start_button.setEnabled(True)
 
+        total = self.results_table.rowCount()
+
+        success = 0
+
+        failed = 0
+
+        elapsed = 0.0
+
+        for row in range(total):
+
+            result = self.results_table.result_at(row)
+
+            elapsed += result.elapsed_time
+
+            if result.success:
+                success += 1
+            else:
+                failed += 1
+
+        minutes = int(elapsed // 60)
+
+        seconds = elapsed % 60
+
+        if minutes:
+
+            time_text = (
+                f"{minutes}m {seconds:.1f}s"
+            )
+
+        else:
+
+            time_text = (
+                f"{seconds:.1f}s"
+            )
+
         self.statusBar().showMessage(
             "Finished."
         )
 
-        self.write("Done.")
+        self.write("")
+
+        self.write("=" * 40)
+
+        self.write("Batch Completed")
+
+        self.write("")
+
+        self.write(f"Processed : {total}")
+
+        self.write(f"Successful: {success}")
+
+        self.write(f"Failed    : {failed}")
+
+        self.write(f"Elapsed   : {time_text}")
+
+        self.write("=" * 40)
 
     # --------------------------------------------------
 

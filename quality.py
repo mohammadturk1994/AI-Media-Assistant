@@ -110,31 +110,47 @@ def validate_metadata(
     # --------------------------
 
     score = 100
+    issues = []
 
     if not metadata.location:
         score -= 5
+        issues.append("Location missing")
 
     if not metadata.subject:
         score -= 10
+        issues.append("Subject missing")
 
     if not metadata.view:
         score -= 5
+        issues.append("View missing")
 
     if not metadata.time:
         score -= 5
+        issues.append("Time of day missing")
 
     if len(metadata.title) < 30:
         score -= 10
+        issues.append("Title is short")
 
     if len(metadata.description) < 80:
         score -= 10
+        issues.append("Description is short")
 
     if len(metadata.keywords) < 35:
         score -= 15
+        issues.append(
+            f"Only {len(metadata.keywords)} keywords"
+        )
 
-    metadata.quality_score = max(
-        score,
-        0,
-    )
+    if len(metadata.keywords) > MAX_KEYWORDS:
+        score -= 10
+        issues.append("Too many keywords")
+
+    if metadata.editorial and not metadata.editorial_reason:
+        score -= 5
+        issues.append("Editorial reason missing")
+
+    metadata.quality_score = max(score, 0)
+    metadata.quality_issues = issues
 
     return metadata

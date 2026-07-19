@@ -211,27 +211,26 @@ class ResultsTable(QTableWidget):
         row: int,
         score: int,
     ):
-        if score >= 90:
-            color = QColor(210, 255, 210)
-
-        elif score >= 70:
-            color = QColor(255, 248, 210)
-
-        else:
-            color = QColor(255, 220, 220)
-
-        brush = QBrush(color)
 
         item = self.item(row, 3)
-            
+
+        if item is None:
+            return
+
         if score >= 90:
-            item.setForeground(QBrush(QColor("#66d17a")))   # Green
+            item.setForeground(
+                QBrush(QColor("#66d17a"))
+            )
 
         elif score >= 70:
-            item.setForeground(QBrush(QColor("#e5c95c")))   # Yellow
+            item.setForeground(
+                QBrush(QColor("#e5c95c"))
+            )
 
         else:
-            item.setForeground(QBrush(QColor("#e06666")))   # Red
+            item.setForeground(
+                QBrush(QColor("#e06666"))
+            )
     # -------------------------------------------------
 
     def current_result(

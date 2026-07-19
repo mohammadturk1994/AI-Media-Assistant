@@ -1,5 +1,6 @@
 import json
 import re
+from typing import Any
 
 from ai import (
     analyze_image,
@@ -12,10 +13,14 @@ from models import MediaAnalysis
 
 def _extract_json(
     text: str,
-) -> dict:
+) -> dict[str, Any]:
+
+
+    """
+    Extract the first valid JSON object from an AI response.
+    """
 
     text = text.strip()
-
 
     match = re.search(
         r"```(?:json)?\s*(.*?)\s*```",
@@ -23,27 +28,21 @@ def _extract_json(
         re.DOTALL,
     )
 
-
     if match:
-
         text = match.group(1)
 
+    decoder = json.JSONDecoder()
 
     start = text.find("{")
 
-    end = text.rfind("}")
+    while start != -1:
+        try:
+            obj, _ = decoder.raw_decode(text[start:])
+            return obj
+        except json.JSONDecodeError:
+            start = text.find("{", start + 1)
 
-
-    if start == -1 or end == -1:
-
-        raise ValueError(
-            "AI did not return valid JSON."
-        )
-
-
-    return json.loads(
-        text[start:end + 1]
-    )
+    raise ValueError("AI did not return valid JSON.")
 
 
 
@@ -119,12 +118,11 @@ def _to_bool(
 
 
     if isinstance(value, str):
-
-        return value.lower().strip() in (
+        return value.strip().casefold() in {
             "true",
             "yes",
             "1",
-        )
+        }
 
 
     return bool(value)
@@ -132,7 +130,7 @@ def _to_bool(
 
 
 def _build_analysis(
-    data: dict,
+    data: dict[str, Any],
 ) -> MediaAnalysis:
 
 
@@ -329,45 +327,42 @@ def _build_analysis(
 
 
 
+def _analyze_response(
+    response: str,
+    media_type: str | None = None,
+) -> MediaAnalysis:
+    """
+    Convert an AI response into a MediaAnalysis object.
+    """
+
+    data = _extract_json(response)
+
+    if media_type is not None:
+        data["media_type"] = media_type
+
+    return _build_analysis(data)
+
+
 def analyze_media(
     image_path: str,
 ) -> MediaAnalysis:
+    """
+    Analyze a single image.
+    """
 
-
-    response = analyze_image(
-        image_path
+    return _analyze_response(
+        analyze_image(image_path)
     )
-
-
-    data = _extract_json(
-        response
-    )
-
-
-    return _build_analysis(
-        data
-    )
-
 
 
 def analyze_video_media(
     frame_paths: list[str],
 ) -> MediaAnalysis:
+    """
+    Analyze a sequence of video frames.
+    """
 
-
-    response = analyze_images(
-        frame_paths
-    )
-
-
-    data = _extract_json(
-        response
-    )
-
-
-    data["media_type"] = "video"
-
-
-    return _build_analysis(
-        data
+    return _analyze_response(
+        analyze_images(frame_paths),
+        media_type="video",
     )

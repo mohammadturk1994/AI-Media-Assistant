@@ -2,8 +2,6 @@ from PySide6.QtCore import Signal
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QSizePolicy
 from PySide6.QtWidgets import (
-    QDialog,
-    QDialogButtonBox,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
@@ -38,13 +36,11 @@ class MetadataEditor(QWidget):
 
         self.current_result = None
 
-
-        self.current_result = None
-
         self.current_suffix = ""
 
         self.current_keywords = []
 
+        self.loading = False
 
         self.filename = QLineEdit()
 
@@ -72,6 +68,8 @@ class MetadataEditor(QWidget):
 
 
         self.keyword_preview = QLabel()
+        self.keyword_counter = QLabel("0/49 keywords")
+        self.keyword_counter.setAlignment(Qt.AlignRight)
         self.keyword_preview.setWordWrap(True)
         self.keyword_preview.setMinimumHeight(55)
         self.keyword_preview.setAlignment(Qt.AlignTop | Qt.AlignLeft)
@@ -168,6 +166,10 @@ class MetadataEditor(QWidget):
 
         keyword_layout.setContentsMargins(0, 0, 0, 0)
         keyword_layout.setSpacing(6)
+
+        keyword_layout.addWidget(
+            self.keyword_counter
+        )
 
         keyword_layout.addWidget(
             self.keyword_preview
@@ -394,8 +396,21 @@ class MetadataEditor(QWidget):
             self.regenerate_requested.emit(
                 "all"
             )
-            
         )
+
+     # -------------------------------------------------
+
+    def update_keyword_counter(self):
+
+        count = len(self.current_keywords)
+
+        self.keyword_counter.setText(
+            f"Keywords ({count}/49)"
+        )
+
+
+    # -------------------------------------------------
+
     def edit_keywords(self):
 
         dialog = KeywordDialog(
@@ -410,6 +425,8 @@ class MetadataEditor(QWidget):
             self.keyword_preview.setText(
                 ", ".join(self.current_keywords)
             )
+
+            self.update_keyword_counter()
 
             self._mark_modified()
 
@@ -434,6 +451,7 @@ class MetadataEditor(QWidget):
 
         self.current_keywords = []
         self.keyword_preview.clear()
+        self.update_keyword_counter()
 
         self.location.clear()
 
@@ -468,14 +486,17 @@ class MetadataEditor(QWidget):
 
     def _mark_modified(self):
 
+        if self.loading:
+            return
+
         if self.current_result is None:
             return
 
+        self.emit_changes()
 
         self.apply_button.setEnabled(
             True
         )
-
 
     # -------------------------------------------------
 
@@ -483,6 +504,11 @@ class MetadataEditor(QWidget):
 
         metadata = Metadata()
 
+        metadata.location = ""
+        metadata.subject = ""
+        metadata.view = ""
+        metadata.time = ""
+        metadata.season = ""
 
         if self.current_result and self.current_result.metadata:
 
@@ -552,11 +578,14 @@ class MetadataEditor(QWidget):
             return
 
 
+        if self.current_result is not None:
+            self.emit_changes()
+
+        self.loading = True
+
         self.clear()
 
-
         self.current_result = result
-
 
         self.current_suffix = (
             result.final_path.suffix.lower()
@@ -581,6 +610,8 @@ class MetadataEditor(QWidget):
         self.keyword_preview.setText(
             ", ".join(self.current_keywords)
         )
+
+        self.update_keyword_counter()
 
 
         self.location.setText(
@@ -611,10 +642,30 @@ class MetadataEditor(QWidget):
         self.update_filename_preview()
 
 
+        if metadata.quality_score >= 95:
+            status = "Excellent"
+        elif metadata.quality_score >= 85:
+            status = "Good"
+        elif metadata.quality_score >= 70:
+            status = "Fair"
+        else:
+            status = "Needs Review"
+
         self.quality.setText(
-            f"{metadata.quality_score}/100"
+            f"{metadata.quality_score}/100 - {status}"
         )
 
+        if getattr(metadata, "quality_issues", None):
+
+            self.quality.setToolTip(
+                "\n".join(metadata.quality_issues)
+            )
+
+        else:
+
+            self.quality.setToolTip(
+                "Metadata passed all quality checks."
+            )
 
         self.editorial.setText(
             "Editorial"
@@ -627,9 +678,11 @@ class MetadataEditor(QWidget):
             f"{result.elapsed_time:.2f} sec"
         )
 
+        self.loading = False
+
 
         self.apply_button.setEnabled(
-            True
+            False
         )
 
 
@@ -781,15 +834,17 @@ class MetadataEditor(QWidget):
 
     # -------------------------------------------------
 
-def set_keywords(
-    self,
-    keywords: list[str],
-):
+    def set_keywords(
+        self,
+        keywords: list[str],
+    ):
 
-    self.current_keywords = list(keywords)
+        self.current_keywords = list(keywords)
 
-    self.keyword_preview.setText(
-        ", ".join(self.current_keywords)
-    )
+        self.keyword_preview.setText(
+            ", ".join(self.current_keywords)
+        )
 
-    self._mark_modified()
+        self.update_keyword_counter()
+
+        self._mark_modified()

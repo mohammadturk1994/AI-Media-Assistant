@@ -9,8 +9,12 @@ env/
 
 .vscode/
 
+logs/
 Output/
 Models/
+
+settings.json
+last_ai_response.txt
 
 *.log
 

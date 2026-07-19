@@ -16,7 +16,6 @@ from pipeline.stages.rename_stage import RenameStage
 from pipeline.stages.metadata_write_stage import MetadataWriteStage
 
 
-
 class ProcessingWorker(QObject):
 
     started = Signal(int)
@@ -28,23 +27,18 @@ class ProcessingWorker(QObject):
     finished = Signal()
     error = Signal(str)
 
-
     def __init__(
         self,
-        files,
-        mode="analyze",
-        area="",
+        files: list[Path],
+        mode: str = "analyze",
+        area: str = "",
     ):
 
         super().__init__()
 
-
         self.files = files
-
         self.mode = mode
-
         self.area = area
-
 
         self.pipeline = PipelineManager(
             [
@@ -56,8 +50,6 @@ class ProcessingWorker(QObject):
             ]
         )
 
-
-
     def run(self):
 
         try:
@@ -66,11 +58,9 @@ class ProcessingWorker(QObject):
                 f"Starting batch ({len(self.files)} files)"
             )
 
-
             self.started.emit(
                 len(self.files)
             )
-
 
             for index, image in enumerate(
                 self.files,
@@ -79,19 +69,19 @@ class ProcessingWorker(QObject):
 
                 start = perf_counter()
 
-
                 original_path = Path(image)
-
 
                 logger.info(
                     f"Processing: {original_path.name}"
                 )
 
-
                 self.current_file.emit(
-                    original_path
+                    (
+                        index,
+                        len(self.files),
+                        original_path,
+                    )
                 )
-
 
                 context = ProcessingContext(
 
@@ -105,16 +95,16 @@ class ProcessingWorker(QObject):
 
                 )
 
-
                 context = self.pipeline.run(
                     context
                 )
-
 
                 context.elapsed_time = (
                     perf_counter() - start
                 )
 
+                if context.metadata is not None:
+                    context.metadata.modified = True
 
                 result = ProcessingResult(
 
@@ -134,13 +124,6 @@ class ProcessingWorker(QObject):
 
                 )
 
-
-                if result.metadata is not None:
-
-                    result.metadata.modified = True
-
-
-
                 if context.success:
 
                     logger.info(
@@ -153,39 +136,28 @@ class ProcessingWorker(QObject):
 
                         logger.error(err)
 
-
-
                 self.result_ready.emit(
                     result
                 )
-
 
                 self.progress.emit(
                     index
                 )
 
-
-
             logger.info(
                 "Batch completed"
             )
 
+        except Exception:
 
-
-        except Exception as exc:
-
-
-            logger.error(
-                f"Processing worker crashed: {exc}"
+            logger.exception(
+                "Processing worker crashed"
             )
 
             self.error.emit(
-                str(exc)
+                "Processing worker crashed. See log for details."
             )
 
-
-
         finally:
-
 
             self.finished.emit()

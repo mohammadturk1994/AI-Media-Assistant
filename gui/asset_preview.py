@@ -150,14 +150,16 @@ class AssetPreview(QWidget):
         path: Path,
     ):
 
+        if not path.exists():
+            self.clear()
+            return
+
         suffix = path.suffix.lower()
 
         if suffix in IMAGE_EXTENSIONS:
 
             self.stack.setCurrentWidget(self.image)
-
             self.display_image(path)
-
             return
 
         if suffix in VIDEO_EXTENSIONS:
@@ -173,8 +175,8 @@ class AssetPreview(QWidget):
 
             return
 
-        self.clear()    
-
+        self.clear()
+        
     # -------------------------------------------------
 
     def _update_preview(self):
